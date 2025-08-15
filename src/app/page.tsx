@@ -1,103 +1,269 @@
-import Image from "next/image";
+"use client";
+import React, { useState, useEffect } from "react";
+import { Toaster, toast } from "react-hot-toast";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth, db, getDocs, collection, setDoc, doc, writeBatch, onSnapshot, addDoc, updateDoc, deleteDoc, getDoc } from "../lib/firebase";
+import { FeatureSettings, Product, Supplier, Sale, PurchaseOrder } from "../types";
 
-export default function Home() {
+// Import all your components using relative paths
+import Header from "./components/Header";
+import LoginPage from "./components/LoginPage";
+import DashboardPage from "./components/DashboardPage";
+import InventoryPage from "./components/InventoryPage";
+import SalesPage from "./components/SalesPage";
+import CustomersPage from "./components/CustomersPage";
+import SuppliersPage from "./components/SuppliersPage";
+import PurchaseOrdersPage from "./components/PurchaseOrdersPage";
+import IntegrationsPage from "./components/IntegrationsPage";
+import ApiSettingsPage from "./components/ApiSettingsPage";
+import SettingsPage from "./components/SettingsPage";
+import ProductModal from "./components/ProductModal";
+import ImportModal from "./components/ImportModal";
+
+const defaultSettings: FeatureSettings = {
+    supplierManagement: false, purchaseOrders: false, userRoles: false, barcodeScanning: false,
+    kittingBundling: false, receiptPrinting: false, salesDashboard: false, profitMarginCalculation: false,
+    lowStockAlerts: false, exportableReports: false, customerPurchaseHistory: false,
+    automatedEmailReceipts: false, dashboardCustomization: false, dataBackupRestore: false,
+    ecommerceIntegration: false, apiKeyManagement: false,
+};
+
+export default function App() {
+  const [page, setPage] = useState<'dashboard' | 'inventory' | 'sales' | 'suppliers' | 'purchaseOrders' | 'customers' | 'integrations' | 'apiSettings' | 'settings'>('inventory');
+  const [products, setProducts] = useState<Product[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [sales, setSales] = useState<Sale[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [featureSettings, setFeatureSettings] = useState<FeatureSettings>(defaultSettings);
+  const [loadingSettings, setLoadingSettings] = useState(true);
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [filterLowStock, setFilterLowStock] = useState(false);
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  
+  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+
+  // Auth listener
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+        setUser(user as any);
+        setAuthLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Theme management
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('stocksync-theme') as 'light' | 'dark' | null;
+    if (savedTheme) setTheme(savedTheme);
+  }, []);
+
+  useEffect(() => {
+      if (theme === 'dark') document.documentElement.classList.add('dark');
+      else document.documentElement.classList.remove('dark');
+      localStorage.setItem('stocksync-theme', theme);
+  }, [theme]);
+
+  // Data Fetching (only if logged in)
+  useEffect(() => {
+    if (!user) return;
+    const unsubProducts = onSnapshot(collection(db, "products"), (snapshot) => {
+        setProducts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
+        setLoading(false);
+    });
+    
+    const unsubSuppliers = onSnapshot(collection(db, "suppliers"), (snapshot) => {
+        setSuppliers(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Supplier)));
+    });
+    
+    const unsubSales = onSnapshot(collection(db, "sales"), (snapshot) => {
+        setSales(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Sale)));
+    });
+
+    const fetchSettings = async () => {
+        const settingsRef = doc(db, "settings", "features");
+        const docSnap = await getDoc(settingsRef);
+        if (docSnap.exists()) setFeatureSettings({ ...defaultSettings, ...docSnap.data() });
+        else await setDoc(settingsRef, defaultSettings);
+        setLoadingSettings(false);
+    };
+    fetchSettings();
+
+    return () => {
+        unsubProducts();
+        unsubSuppliers();
+        unsubSales();
+    };
+  }, [user]);
+
+  const handleSaveSettings = async (newSettings: FeatureSettings) => {
+    try {
+        const settingsRef = doc(db, "settings", "features");
+        await setDoc(settingsRef, newSettings, { merge: true });
+        setFeatureSettings(newSettings);
+        toast.success("Settings saved successfully!");
+    } catch (error) {
+        console.error("Error saving settings:", error);
+        toast.error("Failed to save settings.");
+    }
+  };
+  
+  const handleSaveProduct = async (product: Product) => {
+      try {
+        if (product.id) {
+            const { id, ...productData } = product;
+            await updateDoc(doc(db, "products", id), productData);
+            toast.success("Product updated!");
+        } else {
+            await addDoc(collection(db, "products"), product);
+            toast.success("Product added!");
+        }
+        setIsProductModalOpen(false);
+      } catch (error) {
+          console.error("Error saving product:", error);
+          toast.error("Failed to save product.");
+      }
+  };
+  
+  const handleDeleteProduct = async (id: string) => {
+      if (window.confirm("Are you sure? This action cannot be undone.")) {
+          try {
+              await deleteDoc(doc(db, "products", id));
+              toast.success("Product deleted.");
+          } catch(error) {
+              console.error("Error deleting product:", error);
+              toast.error("Failed to delete product.");
+          }
+      }
+  };
+  
+    const handleImportData = async (data: any[]) => {
+        const batch = writeBatch(db);
+        let newCount = 0;
+        let updateCount = 0;
+
+        data.forEach(row => {
+            if (!row.sku) return;
+            const existing = products.find(p => p.sku.toLowerCase() === row.sku.toLowerCase());
+            const productData = {
+                name: row.name || 'No Name',
+                sku: row.sku,
+                quantity: Number(row.quantity) || 0,
+                price: Number(row.price) || 0,
+                cost: Number(row.cost) || 0,
+            };
+
+            if (existing) {
+                const productRef = doc(db, "products", existing.id!);
+                batch.update(productRef, productData);
+                updateCount++;
+            } else {
+                const productRef = doc(collection(db, "products"));
+                batch.set(productRef, productData);
+                newCount++;
+            }
+        });
+
+        try {
+            await batch.commit();
+            toast.success(`Import complete! Added: ${newCount}, Updated: ${updateCount}`);
+        } catch (error) {
+            console.error("Error importing data:", error);
+            toast.error("An error occurred during import.");
+        }
+    };
+
+  const handleBackup = async () => {
+      const backupData = {
+          products,
+          sales,
+          suppliers,
+          purchaseOrders: (await getDocs(collection(db, "purchaseOrders"))).docs.map(d => d.data()),
+      };
+      const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `stocksync-backup-${new Date().toISOString()}.json`;
+      link.click();
+      toast.success("Backup downloaded!");
+  };
+
+  const handleRestore = (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (!window.confirm("Are you sure? This will overwrite all existing data.")) return;
+
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+          try {
+              const data = JSON.parse(e.target?.result as string);
+              const batch = writeBatch(db);
+              
+              data.products?.forEach((item: Product) => batch.set(doc(collection(db, "products")), item));
+              data.sales?.forEach((item: Sale) => batch.set(doc(collection(db, "sales")), item));
+              data.suppliers?.forEach((item: Supplier) => batch.set(doc(collection(db, "suppliers")), item));
+              data.purchaseOrders?.forEach((item: PurchaseOrder) => batch.set(doc(collection(db, "purchaseOrders")), item));
+              
+              await batch.commit();
+              toast.success("Data restored successfully!");
+          } catch (err) {
+              toast.error("Invalid backup file or restore failed.");
+              console.error(err);
+          }
+      };
+      reader.readAsText(file);
+  };
+
+  const lowStockCount = products.filter(p => p.quantity <= 10).length;
+  const handleBellClick = () => {
+      setPage('inventory');
+      setFilterLowStock(true);
+  };
+
+  if (authLoading) return <div className="text-center p-10 dark:text-white">Authenticating...</div>;
+  if (!user) return <LoginPage />;
+
+  const renderPage = () => {
+    if (loading || loadingSettings) return <div className="text-center p-10 dark:text-white">Loading application data...</div>;
+    
+    switch(page) {
+        case 'dashboard':
+            return featureSettings.salesDashboard ? <DashboardPage products={products} sales={sales} settings={featureSettings} /> : <div>Feature not enabled.</div>;
+        case 'inventory':
+            return <InventoryPage products={products} onAddProduct={() => { setSelectedProduct(null); setIsProductModalOpen(true); }} onEditProduct={(p: Product) => { setSelectedProduct(p); setIsProductModalOpen(true); }} onDeleteProduct={handleDeleteProduct} onImport={() => setIsImportModalOpen(true)} settings={featureSettings} filterLowStock={filterLowStock} setFilterLowStock={setFilterLowStock} />;
+        case 'sales':
+            return <SalesPage products={products} settings={featureSettings} />;
+        case 'customers':
+            return featureSettings.customerPurchaseHistory ? <CustomersPage sales={sales} /> : <div>Feature not enabled.</div>;
+        case 'suppliers':
+            return featureSettings.supplierManagement ? <SuppliersPage /> : <div>Feature not enabled.</div>;
+        case 'purchaseOrders':
+            return featureSettings.purchaseOrders ? <PurchaseOrdersPage products={products} suppliers={suppliers} /> : <div>Feature not enabled.</div>;
+        case 'integrations':
+            return featureSettings.ecommerceIntegration ? <IntegrationsPage /> : <div>Feature not enabled.</div>;
+        case 'apiSettings':
+            return featureSettings.apiKeyManagement ? <ApiSettingsPage /> : <div>Feature not enabled.</div>;
+        case 'settings':
+            return <SettingsPage settings={featureSettings} onSave={handleSaveSettings} onBackup={handleBackup} onRestore={handleRestore} />;
+        default:
+            return <InventoryPage products={products} onAddProduct={() => {}} onEditProduct={() => {}} onDeleteProduct={() => {}} onImport={() => {}} settings={featureSettings} filterLowStock={filterLowStock} setFilterLowStock={setFilterLowStock} />;
+    }
+  };
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div className={theme}>
+        <div className="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100">
+        <Toaster position="top-center" />
+        <Header setPage={setPage} currentPage={page} settings={featureSettings} lowStockCount={lowStockCount} theme={theme} setTheme={setTheme} onBellClick={handleBellClick} />
+        <main className="container mx-auto p-4 md:p-8">
+            {renderPage()}
+        </main>
+      
+        {isProductModalOpen && <ProductModal product={selectedProduct} onSave={handleSaveProduct} onClose={() => setIsProductModalOpen(false)} settings={featureSettings} />}
+        {isImportModalOpen && <ImportModal onImport={handleImportData} onClose={() => setIsImportModalOpen(false)} />}
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
     </div>
   );
 }
