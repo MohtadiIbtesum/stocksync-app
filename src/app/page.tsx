@@ -1,24 +1,25 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import React, { useState, useEffect } from "react";
 import { Toaster, toast } from "react-hot-toast";
 import { onAuthStateChanged } from "firebase/auth";
-import { auth, db, getDocs, collection, setDoc, doc, writeBatch, onSnapshot, addDoc, updateDoc, deleteDoc, getDoc } from "../lib/firebase";
-import { FeatureSettings, Product, Supplier, Sale, PurchaseOrder } from "../types";
+import { auth, db, getDocs, collection, setDoc, doc, writeBatch, onSnapshot, addDoc, updateDoc, deleteDoc, getDoc } from "@/lib/firebase";
+import { FeatureSettings, Product, Supplier, Sale, PurchaseOrder } from "@/types";
 
-// Import all your components using relative paths
-import Header from "./components/Header";
-import LoginPage from "./components/LoginPage";
-import DashboardPage from "./components/DashboardPage";
-import InventoryPage from "./components/InventoryPage";
-import SalesPage from "./components/SalesPage";
-import CustomersPage from "./components/CustomersPage";
-import SuppliersPage from "./components/SuppliersPage";
-import PurchaseOrdersPage from "./components/PurchaseOrdersPage";
-import IntegrationsPage from "./components/IntegrationsPage";
-import ApiSettingsPage from "./components/ApiSettingsPage";
-import SettingsPage from "./components/SettingsPage";
-import ProductModal from "./components/ProductModal";
-import ImportModal from "./components/ImportModal";
+// Import all your components using the corrected '@/' path
+import Header from "@/components/Header";
+import LoginPage from "@/components/LoginPage";
+import DashboardPage from "@/components/DashboardPage";
+import InventoryPage from "@/components/InventoryPage";
+import SalesPage from "@/components/SalesPage";
+import CustomersPage from "@/components/CustomersPage";
+import SuppliersPage from "@/components/SuppliersPage";
+import PurchaseOrdersPage from "@/components/PurchaseOrdersPage";
+import IntegrationsPage from "@/components/IntegrationsPage";
+import ApiSettingsPage from "@/components/ApiSettingsPage";
+import SettingsPage from "@/components/SettingsPage";
+import ProductModal from "@/components/ProductModal";
+import ImportModal from "@/components/ImportModal";
 
 const defaultSettings: FeatureSettings = {
     supplierManagement: false, purchaseOrders: false, userRoles: false, barcodeScanning: false,
