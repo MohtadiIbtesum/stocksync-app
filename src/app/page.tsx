@@ -21,15 +21,15 @@ import ProductModal from "@/components/ProductModal";
 import ImportModal from "@/components/ImportModal";
 
 const defaultSettings: FeatureSettings = {
-    supplierManagement: false, purchaseOrders: false, barcodeScanning: false,
+    supplierManagement: false, purchaseOrders: false, userRoles: false, barcodeScanning: false,
     kittingBundling: false, receiptPrinting: false, salesDashboard: false, profitMarginCalculation: false,
     lowStockAlerts: false, exportableReports: false, customerPurchaseHistory: false,
     automatedEmailReceipts: false, dashboardCustomization: false, dataBackupRestore: false,
-    apiKeyManagement: false,
+    ecommerceIntegration: false, apiKeyManagement: false,
 };
 
 export default function App() {
-  const [page, setPage] = useState<'dashboard' | 'inventory' | 'sales' | 'suppliers' | 'purchaseOrders' | 'customers' | 'integrations' | 'apiSettings' | 'settings'>('dashboard');
+  const [page, setPage] = useState<'dashboard' | 'inventory' | 'sales' | 'suppliers' | 'purchaseOrders' | 'customers' | 'integrations' | 'apiSettings' | 'settings'>('inventory');
   const [products, setProducts] = useState<Product[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
@@ -47,8 +47,8 @@ export default function App() {
 
   // Auth listener
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-        setUser(user);
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+        setUser(currentUser);
         setAuthLoading(false);
     });
     return () => unsubscribe();
@@ -61,8 +61,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-      if (theme === 'dark') document.documentElement.classList.add('dark');
-      else document.documentElement.classList.remove('dark');
+      if (theme === 'dark') {
+          document.documentElement.classList.add('dark');
+      } else {
+          document.documentElement.classList.remove('dark');
+      }
       localStorage.setItem('stocksync-theme', theme);
   }, [theme]);
 
@@ -89,8 +92,12 @@ export default function App() {
     const fetchSettings = async () => {
         const settingsRef = doc(db, "settings", "features");
         const docSnap = await getDoc(settingsRef);
-        if (docSnap.exists()) setFeatureSettings({ ...defaultSettings, ...docSnap.data() });
-        else await setDoc(settingsRef, defaultSettings);
+        if (docSnap.exists()) {
+            setFeatureSettings({ ...defaultSettings, ...docSnap.data() });
+        } else {
+            await setDoc(settingsRef, defaultSettings);
+            setFeatureSettings(defaultSettings);
+        }
         setLoadingSettings(false);
     };
     fetchSettings();
@@ -113,7 +120,9 @@ export default function App() {
         toast.error("Failed to save settings.");
     }
   };
-  const handleSaveProduct = async (product: Product) => {try {
+  
+  const handleSaveProduct = async (product: Product) => {
+      try {
         if (product.id) {
             const { id, ...productData } = product;
             await updateDoc(doc(db, "products", id), productData);
@@ -126,17 +135,24 @@ export default function App() {
       } catch (error) {
           console.error("Error saving product:", error);
           toast.error("Failed to save product.");
-      }};
-  const handleDeleteProduct = async (id: string) => { if (window.confirm("Are you sure? This action cannot be undone.")) {
+      }
+  };
+  
+  const handleDeleteProduct = async (id: string) => {
+      if (window.confirm("Are you sure you want to delete this product? This action cannot be undone.")) {
           try {
               await deleteDoc(doc(db, "products", id));
-              toast.success("Product deleted.");
-          } catch(error) {
+              toast.success("Product deleted successfully!");
+              // The onSnapshot listener will automatically update the UI.
+          } catch (error) {
               console.error("Error deleting product:", error);
-              toast.error("Failed to delete product.");
+              toast.error("Failed to delete product. Please check your permissions.");
           }
-      } };
-  const handleImportData = async (data: Record<string, string>[]) => { const batch = writeBatch(db);
+      }
+  };
+  
+    const handleImportData = async (data: Record<string, string>[]) => {
+        const batch = writeBatch(db);
         let newCount = 0;
         let updateCount = 0;
 
@@ -168,8 +184,11 @@ export default function App() {
         } catch (error) {
             console.error("Error importing data:", error);
             toast.error("An error occurred during import.");
-        } };
-  const handleBackup = async () => { const backupData = {
+        }
+    };
+
+  const handleBackup = async () => {
+      const backupData = {
           products,
           sales,
           suppliers,
@@ -180,30 +199,43 @@ export default function App() {
       link.href = URL.createObjectURL(blob);
       link.download = `stocksync-backup-${new Date().toISOString()}.json`;
       link.click();
-      toast.success("Backup downloaded!"); };
-  const handleRestore = (event: React.ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0];
+      toast.success("Backup downloaded!");
+  };
+
+  const handleRestore = (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
       if (!file) return;
-      if (!window.confirm("Are you sure? This will overwrite all existing data.")) return;
+      if (!window.confirm("Are you sure? This will completely replace all current data with the backup data. This action cannot be undone.")) return;
 
       const reader = new FileReader();
       reader.onload = async (e) => {
           try {
+              toast.loading("Restoring data... Please wait.");
               const data = JSON.parse(e.target?.result as string);
               const batch = writeBatch(db);
-              
+
+              const collectionsToDelete = ['products', 'sales', 'suppliers', 'purchaseOrders'];
+              for (const coll of collectionsToDelete) {
+                  const snapshot = await getDocs(collection(db, coll));
+                  snapshot.docs.forEach(doc => batch.delete(doc.ref));
+              }
+
               data.products?.forEach((item: Product) => batch.set(doc(collection(db, "products")), item));
               data.sales?.forEach((item: Sale) => batch.set(doc(collection(db, "sales")), item));
               data.suppliers?.forEach((item: Supplier) => batch.set(doc(collection(db, "suppliers")), item));
               data.purchaseOrders?.forEach((item: PurchaseOrder) => batch.set(doc(collection(db, "purchaseOrders")), item));
               
               await batch.commit();
+              toast.dismiss();
               toast.success("Data restored successfully!");
           } catch (err) {
+              toast.dismiss();
               toast.error("Invalid backup file or restore failed.");
               console.error(err);
           }
       };
-      reader.readAsText(file); };
+      reader.readAsText(file);
+  };
 
   const lowStockCount = products.filter(p => p.quantity <= 10).length;
   const handleBellClick = () => {
@@ -230,8 +262,10 @@ export default function App() {
             return featureSettings.supplierManagement ? <SuppliersPage /> : <div>Feature not enabled.</div>;
         case 'purchaseOrders':
             return featureSettings.purchaseOrders ? <PurchaseOrdersPage products={products} suppliers={suppliers} /> : <div>Feature not enabled.</div>;
+        case 'integrations':
+            return <IntegrationsPage />;
         case 'apiSettings':
-            return featureSettings.apiKeyManagement ? <ApiSettingsPage /> : <div>Feature not enabled.</div>;
+            return <ApiSettingsPage />;
         case 'settings':
             return <SettingsPage settings={featureSettings} onSave={handleSaveSettings} onBackup={handleBackup} onRestore={handleRestore} />;
         default:
@@ -243,7 +277,7 @@ export default function App() {
     <div className={theme}>
         <div className="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100">
         <Toaster position="top-center" />
-        <Header setPage={setPage} currentPage={page} settings={featureSettings} lowStockCount={lowStockCount} theme={theme} setTheme={setTheme} onBellClick={handleBellClick} user={null} />
+        <Header setPage={setPage} currentPage={page} settings={featureSettings} lowStockCount={lowStockCount} theme={theme} setTheme={setTheme} onBellClick={handleBellClick} />
         <main className="container mx-auto p-4 md:p-8">
             {renderPage()}
         </main>

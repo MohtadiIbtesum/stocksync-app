@@ -9,7 +9,12 @@ export interface Product {
   bundleItems?: { productId: string; quantity: number }[];
 }
 
-export interface Customer { name: string; address: string; phone: string; email?: string; }
+export interface Customer { 
+  name: string; 
+  address?: string; // Now optional
+  phone: string; 
+  email?: string; // Already optional, but confirmed
+}
 
 export interface Sale {
     id?: string;
@@ -43,24 +48,18 @@ export interface PurchaseOrder {
     receivedDate?: string;
 }
 
-export interface ApiKeyPermissions {
-    readProducts: boolean;
-    writeSales: boolean;
-    readSales: boolean;
-}
-
 export interface ApiKey {
     id?: string;
     name: string;
     keyPrefix: string;
     createdAt: string;
     key: string; 
-    permissions: ApiKeyPermissions;
 }
 
 export interface FeatureSettings {
     supplierManagement: boolean;
     purchaseOrders: boolean;
+    userRoles: boolean;
     barcodeScanning: boolean;
     kittingBundling: boolean;
     receiptPrinting: boolean;
@@ -72,5 +71,6 @@ export interface FeatureSettings {
     automatedEmailReceipts: boolean;
     dashboardCustomization: boolean;
     dataBackupRestore: boolean;
+    ecommerceIntegration: boolean;
     apiKeyManagement: boolean;
 }

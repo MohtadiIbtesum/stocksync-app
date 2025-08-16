@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Product, FeatureSettings } from '@/types';
-import { Search, Upload, PlusCircle, Filter, Download } from 'lucide-react';
-import ProductTable from './ProductTable';
+import { Search, PlusCircle, Filter, Download } from 'lucide-react';
+import ProductTable from '@/components/ProductTable';
 
 interface InventoryPageProps {
     products: Product[];
@@ -60,6 +60,7 @@ const InventoryPage = ({ products, onEditProduct, onDeleteProduct, onAddProduct,
                     <button onClick={() => setShowFilters(!showFilters)} className="flex items-center gap-2 bg-white dark:bg-gray-700 border dark:border-gray-600 text-gray-600 dark:text-gray-300 font-semibold py-2 px-4 rounded-lg"><Filter size={20} /> Filters</button>
                 </div>
                 <div className="flex gap-2">
+                    <button onClick={onImport} className="flex items-center gap-2 bg-teal-600 text-white font-semibold py-2 px-4 rounded-lg"><Download size={20} /> Import CSV</button>
                     {settings.exportableReports && <button onClick={handleExport} className="flex items-center gap-2 bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg"><Download size={20} /> Export CSV</button>}
                     <button onClick={onAddProduct} className="flex items-center gap-2 bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg"><PlusCircle size={20} /> Add Product</button>
                 </div>

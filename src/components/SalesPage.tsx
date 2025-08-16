@@ -1,6 +1,5 @@
-// FILE: app/components/SalesPage.tsx
 import React, { useState, useEffect } from 'react';
-import { onSnapshot, collection, doc, runTransaction, addDoc } from 'firebase/firestore';
+import { onSnapshot, collection, doc, runTransaction } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Product, Sale, Customer, FeatureSettings } from '@/types';
 import { toast } from 'react-hot-toast';
@@ -68,18 +67,26 @@ const SalesPage = ({ products, settings }: SalesPageProps) => {
                     for (const item of productToSell.bundleItems) {
                         const productRef = doc(db, "products", item.productId);
                         const productDoc = await transaction.get(productRef);
-                        if (!productDoc.exists() || productDoc.data().quantity < item.quantity * quantitySold) {
-                            throw new Error(`Not enough stock for bundled item: ${productDoc.data().name}`);
+                        if (!productDoc.exists()) {
+                            throw new Error(`Bundled item not found in database.`);
                         }
-                        itemsToUpdate.push({ ref: productRef, newQuantity: productDoc.data().quantity - item.quantity * quantitySold });
+                        const productData = productDoc.data();
+                        if (productData.quantity < item.quantity * quantitySold) {
+                            throw new Error(`Not enough stock for bundled item: ${productData.name}`);
+                        }
+                        itemsToUpdate.push({ ref: productRef, newQuantity: productData.quantity - item.quantity * quantitySold });
                     }
                 } else {
                      const productRef = doc(db, "products", productToSell.id!);
                      const productDoc = await transaction.get(productRef);
-                     if (!productDoc.exists() || productDoc.data().quantity < quantitySold) {
+                     if (!productDoc.exists()) {
+                         throw new Error(`Product ${productToSell.name} not found.`);
+                     }
+                     const productData = productDoc.data();
+                     if (productData.quantity < quantitySold) {
                          throw new Error(`Not enough stock for ${productToSell.name}.`);
                      }
-                     itemsToUpdate.push({ ref: productRef, newQuantity: productDoc.data().quantity - quantitySold });
+                     itemsToUpdate.push({ ref: productRef, newQuantity: productData.quantity - quantitySold });
                 }
 
                 itemsToUpdate.forEach(item => transaction.update(item.ref, { quantity: item.newQuantity }));
@@ -99,9 +106,11 @@ const SalesPage = ({ products, settings }: SalesPageProps) => {
             setSelectedProductId('');
             setQuantitySold(1);
             setCustomer({ name: '', address: '', phone: '', email: '' });
-        } catch (error: any) {
-            console.error("Error recording sale: ", error);
-            toast.error(`Failed to record sale: ${error.message}`);
+        } catch (error) {
+            if (error instanceof Error) {
+                console.error("Error recording sale: ", error);
+                toast.error(`Failed to record sale: ${error.message}`);
+            }
         }
     };
 
@@ -124,7 +133,7 @@ const SalesPage = ({ products, settings }: SalesPageProps) => {
                         </div>
                         <h3 className="text-lg font-semibold pt-2 border-t dark:border-gray-600 dark:text-white">Customer Details</h3>
                         <input type="text" name="name" value={customer.name} onChange={handleCustomerChange} placeholder="Customer Name" required className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white" />
-                        <input type="text" name="address" value={customer.address} onChange={handleCustomerChange} placeholder="Address" required className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white" />
+                        <input type="text" name="address" value={customer.address} onChange={handleCustomerChange} placeholder="Address (Optional)" className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white" />
                         <input type="tel" name="phone" value={customer.phone} onChange={handleCustomerChange} placeholder="Phone" required className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white" />
                         <input type="email" name="email" value={customer.email} onChange={handleCustomerChange} placeholder="Email (Optional)" className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white" />
                         <button type="submit" className="w-full bg-green-600 text-white font-semibold py-2 rounded-lg">Record Sale</button>

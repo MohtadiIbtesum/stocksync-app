@@ -1,7 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
+import { UploadCloud } from 'lucide-react';
 
-const ImportModal = ({ onImport, onClose }: { onImport: (data: any[]) => void, onClose: () => void }) => {
+interface ImportModalProps {
+    onImport: (data: Record<string, string>[]) => void;
+    onClose: () => void;
+}
+
+const ImportModal = ({ onImport, onClose }: ImportModalProps) => {
     const [file, setFile] = useState<File | null>(null);
     const [isImporting, setIsImporting] = useState(false);
     const [scriptLoaded, setScriptLoaded] = useState(false);
@@ -34,12 +40,12 @@ const ImportModal = ({ onImport, onClose }: { onImport: (data: any[]) => void, o
         (window as any).Papa.parse(file, {
             header: true,
             skipEmptyLines: true,
-            complete: (results: any) => {
+            complete: (results: { data: Record<string, string>[] }) => {
                 onImport(results.data);
                 setIsImporting(false);
                 onClose();
             },
-            error: (err: any) => {
+            error: (err: Error) => {
                 toast.error("Failed to parse CSV.");
                 console.error(err);
                 setIsImporting(false);
@@ -50,12 +56,24 @@ const ImportModal = ({ onImport, onClose }: { onImport: (data: any[]) => void, o
     return (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-2xl p-8 w-full max-w-lg">
-                <h2 className="text-2xl font-bold mb-6 dark:text-white">Import from CSV</h2>
-                <p className="text-sm mb-4 dark:text-gray-300">Upload a CSV with headers: sku, name, quantity, price, cost.</p>
-                <input type="file" accept=".csv" onChange={handleFileChange} className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600" />
-                <div className="flex justify-end gap-4 pt-6">
-                    <button onClick={onClose} className="bg-gray-200 dark:bg-gray-600 px-4 py-2 rounded">Cancel</button>
-                    <button onClick={handleImport} disabled={isImporting} className="bg-blue-600 text-white px-4 py-2 rounded disabled:bg-blue-400">{isImporting ? 'Importing...' : 'Import'}</button>
+                <h2 className="text-2xl font-bold mb-6 dark:text-white">Import Products from CSV</h2>
+                <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
+                    Upload a CSV file with headers: <strong>name, sku, quantity, price, cost</strong>.
+                    If a SKU already exists, its details will be updated. Otherwise, a new product will be created.
+                </p>
+                <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center">
+                    <UploadCloud className="mx-auto h-12 w-12 text-gray-400" />
+                    <label htmlFor="file-upload" className="mt-2 block text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 cursor-pointer">
+                        <span>{file ? file.name : 'Upload a file'}</span>
+                        <input id="file-upload" name="file-upload" type="file" accept=".csv" className="sr-only" onChange={handleFileChange} />
+                    </label>
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">CSV up to 10MB</p>
+                </div>
+                <div className="mt-8 flex justify-end gap-4">
+                    <button type="button" onClick={onClose} className="bg-gray-200 dark:bg-gray-600 px-4 py-2 rounded">Cancel</button>
+                    <button onClick={handleImport} disabled={!file || isImporting} className="bg-blue-600 text-white px-4 py-2 rounded disabled:bg-blue-400">
+                        {isImporting ? 'Importing...' : 'Import Data'}
+                    </button>
                 </div>
             </div>
         </div>
