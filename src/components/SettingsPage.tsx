@@ -1,4 +1,4 @@
-// FILE: app/components/SettingsPage.tsx
+// FILE: src/app/components/SettingsPage.tsx
 import React, { useState, useEffect } from "react";
 import { FeatureSettings } from "@/types";
 
@@ -39,7 +39,6 @@ const SettingsPage = ({ settings, onSave, onBackup, onRestore }: SettingsPagePro
                 <h2 className="text-xl font-semibold border-b pb-2 pt-4 text-gray-700 dark:text-gray-200 dark:border-gray-600">Core Business & Operations</h2>
                 <ToggleSwitch label="Supplier Management" feature="supplierManagement" isEnabled={localSettings.supplierManagement} />
                 <ToggleSwitch label="Purchase Orders" feature="purchaseOrders" isEnabled={localSettings.purchaseOrders} />
-                <ToggleSwitch label="User Roles & Permissions" feature="userRoles" isEnabled={localSettings.userRoles} />
                 <ToggleSwitch label="Barcode Scanning" feature="barcodeScanning" isEnabled={localSettings.barcodeScanning} />
                 <ToggleSwitch label="Kitting / Product Bundling" feature="kittingBundling" isEnabled={localSettings.kittingBundling} />
                 <ToggleSwitch label="Receipt Printing" feature="receiptPrinting" isEnabled={localSettings.receiptPrinting} />
@@ -55,10 +54,9 @@ const SettingsPage = ({ settings, onSave, onBackup, onRestore }: SettingsPagePro
                 <ToggleSwitch label="Automated Email Receipts" feature="automatedEmailReceipts" isEnabled={localSettings.automatedEmailReceipts} />
                 
                 <h2 className="text-xl font-semibold border-b pb-2 pt-4 text-gray-700 dark:text-gray-200 dark:border-gray-600">Platform & UX</h2>
+                <ToggleSwitch label="API Key Management" feature="apiKeyManagement" isEnabled={localSettings.apiKeyManagement} />
                 <ToggleSwitch label="Dashboard Customization" feature="dashboardCustomization" isEnabled={localSettings.dashboardCustomization} />
                 <ToggleSwitch label="Data Backup & Restore" feature="dataBackupRestore" isEnabled={localSettings.dataBackupRestore} />
-                <ToggleSwitch label="E-commerce Integration" feature="ecommerceIntegration" isEnabled={localSettings.ecommerceIntegration} />
-                <ToggleSwitch label="API Key Management" feature="apiKeyManagement" isEnabled={localSettings.apiKeyManagement} />
 
                 {settings.dataBackupRestore && (
                     <div className="pt-4 flex gap-4">

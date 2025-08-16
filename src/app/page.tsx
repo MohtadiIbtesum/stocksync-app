@@ -1,12 +1,11 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import React, { useState, useEffect } from "react";
 import { Toaster, toast } from "react-hot-toast";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
 import { auth, db, getDocs, collection, setDoc, doc, writeBatch, onSnapshot, addDoc, updateDoc, deleteDoc, getDoc } from "@/lib/firebase";
 import { FeatureSettings, Product, Supplier, Sale, PurchaseOrder } from "@/types";
 
-// Import all your components using the corrected '@/' path
+// Import all your components
 import Header from "@/components/Header";
 import LoginPage from "@/components/LoginPage";
 import DashboardPage from "@/components/DashboardPage";
@@ -22,15 +21,15 @@ import ProductModal from "@/components/ProductModal";
 import ImportModal from "@/components/ImportModal";
 
 const defaultSettings: FeatureSettings = {
-    supplierManagement: false, purchaseOrders: false, userRoles: false, barcodeScanning: false,
+    supplierManagement: false, purchaseOrders: false, barcodeScanning: false,
     kittingBundling: false, receiptPrinting: false, salesDashboard: false, profitMarginCalculation: false,
     lowStockAlerts: false, exportableReports: false, customerPurchaseHistory: false,
     automatedEmailReceipts: false, dashboardCustomization: false, dataBackupRestore: false,
-    ecommerceIntegration: false, apiKeyManagement: false,
+    apiKeyManagement: false,
 };
 
 export default function App() {
-  const [page, setPage] = useState<'dashboard' | 'inventory' | 'sales' | 'suppliers' | 'purchaseOrders' | 'customers' | 'integrations' | 'apiSettings' | 'settings'>('inventory');
+  const [page, setPage] = useState<'dashboard' | 'inventory' | 'sales' | 'suppliers' | 'purchaseOrders' | 'customers' | 'integrations' | 'apiSettings' | 'settings'>('dashboard');
   const [products, setProducts] = useState<Product[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
@@ -39,7 +38,7 @@ export default function App() {
   const [loadingSettings, setLoadingSettings] = useState(true);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [filterLowStock, setFilterLowStock] = useState(false);
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
@@ -49,7 +48,7 @@ export default function App() {
   // Auth listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
-        setUser(user as any);
+        setUser(user);
         setAuthLoading(false);
     });
     return () => unsubscribe();
@@ -69,7 +68,11 @@ export default function App() {
 
   // Data Fetching (only if logged in)
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+        setLoading(true);
+        return;
+    };
+
     const unsubProducts = onSnapshot(collection(db, "products"), (snapshot) => {
         setProducts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
         setLoading(false);
@@ -110,9 +113,7 @@ export default function App() {
         toast.error("Failed to save settings.");
     }
   };
-  
-  const handleSaveProduct = async (product: Product) => {
-      try {
+  const handleSaveProduct = async (product: Product) => {try {
         if (product.id) {
             const { id, ...productData } = product;
             await updateDoc(doc(db, "products", id), productData);
@@ -125,11 +126,8 @@ export default function App() {
       } catch (error) {
           console.error("Error saving product:", error);
           toast.error("Failed to save product.");
-      }
-  };
-  
-  const handleDeleteProduct = async (id: string) => {
-      if (window.confirm("Are you sure? This action cannot be undone.")) {
+      }};
+  const handleDeleteProduct = async (id: string) => { if (window.confirm("Are you sure? This action cannot be undone.")) {
           try {
               await deleteDoc(doc(db, "products", id));
               toast.success("Product deleted.");
@@ -137,11 +135,8 @@ export default function App() {
               console.error("Error deleting product:", error);
               toast.error("Failed to delete product.");
           }
-      }
-  };
-  
-    const handleImportData = async (data: any[]) => {
-        const batch = writeBatch(db);
+      } };
+  const handleImportData = async (data: Record<string, string>[]) => { const batch = writeBatch(db);
         let newCount = 0;
         let updateCount = 0;
 
@@ -173,11 +168,8 @@ export default function App() {
         } catch (error) {
             console.error("Error importing data:", error);
             toast.error("An error occurred during import.");
-        }
-    };
-
-  const handleBackup = async () => {
-      const backupData = {
+        } };
+  const handleBackup = async () => { const backupData = {
           products,
           sales,
           suppliers,
@@ -188,11 +180,8 @@ export default function App() {
       link.href = URL.createObjectURL(blob);
       link.download = `stocksync-backup-${new Date().toISOString()}.json`;
       link.click();
-      toast.success("Backup downloaded!");
-  };
-
-  const handleRestore = (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
+      toast.success("Backup downloaded!"); };
+  const handleRestore = (event: React.ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0];
       if (!file) return;
       if (!window.confirm("Are you sure? This will overwrite all existing data.")) return;
 
@@ -214,8 +203,7 @@ export default function App() {
               console.error(err);
           }
       };
-      reader.readAsText(file);
-  };
+      reader.readAsText(file); };
 
   const lowStockCount = products.filter(p => p.quantity <= 10).length;
   const handleBellClick = () => {
@@ -242,8 +230,6 @@ export default function App() {
             return featureSettings.supplierManagement ? <SuppliersPage /> : <div>Feature not enabled.</div>;
         case 'purchaseOrders':
             return featureSettings.purchaseOrders ? <PurchaseOrdersPage products={products} suppliers={suppliers} /> : <div>Feature not enabled.</div>;
-        case 'integrations':
-            return featureSettings.ecommerceIntegration ? <IntegrationsPage /> : <div>Feature not enabled.</div>;
         case 'apiSettings':
             return featureSettings.apiKeyManagement ? <ApiSettingsPage /> : <div>Feature not enabled.</div>;
         case 'settings':
@@ -257,7 +243,7 @@ export default function App() {
     <div className={theme}>
         <div className="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100">
         <Toaster position="top-center" />
-        <Header setPage={setPage} currentPage={page} settings={featureSettings} lowStockCount={lowStockCount} theme={theme} setTheme={setTheme} onBellClick={handleBellClick} />
+        <Header setPage={setPage} currentPage={page} settings={featureSettings} lowStockCount={lowStockCount} theme={theme} setTheme={setTheme} onBellClick={handleBellClick} user={null} />
         <main className="container mx-auto p-4 md:p-8">
             {renderPage()}
         </main>

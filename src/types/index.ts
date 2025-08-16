@@ -1,6 +1,3 @@
-// FILE: types/index.ts
-// PURPOSE: Defines all the data structures (interfaces) for the application.
-
 export interface Product {
   id?: string; 
   name: string;
@@ -12,21 +9,11 @@ export interface Product {
   bundleItems?: { productId: string; quantity: number }[];
 }
 
-export interface Customer { 
-  name: string; 
-  address: string; 
-  phone: string; 
-  email?: string; 
-}
+export interface Customer { name: string; address: string; phone: string; email?: string; }
 
 export interface Sale {
     id?: string;
-    product: { 
-      id: string; 
-      name: string; 
-      sku: string; 
-      cost?: number; 
-    };
+    product: { id: string; name: string; sku: string; cost?: number; };
     quantitySold: number;
     totalPrice: number;
     saleDate: string;
@@ -48,18 +35,18 @@ export interface PurchaseOrder {
     poNumber: string;
     supplierId: string;
     supplierName: string;
-    items: { 
-      productId: string; 
-      name: string; 
-      sku: string; 
-      quantity: number; 
-      cost: number; 
-    }[];
+    items: { productId: string; name: string; sku: string; quantity: number; cost: number; }[];
     totalCost: number;
     status: 'Pending' | 'Received';
     paymentStatus?: 'Unpaid' | 'Paid';
     orderDate: string;
     receivedDate?: string;
+}
+
+export interface ApiKeyPermissions {
+    readProducts: boolean;
+    writeSales: boolean;
+    readSales: boolean;
 }
 
 export interface ApiKey {
@@ -68,12 +55,12 @@ export interface ApiKey {
     keyPrefix: string;
     createdAt: string;
     key: string; 
+    permissions: ApiKeyPermissions;
 }
 
 export interface FeatureSettings {
     supplierManagement: boolean;
     purchaseOrders: boolean;
-    userRoles: boolean;
     barcodeScanning: boolean;
     kittingBundling: boolean;
     receiptPrinting: boolean;
@@ -85,6 +72,5 @@ export interface FeatureSettings {
     automatedEmailReceipts: boolean;
     dashboardCustomization: boolean;
     dataBackupRestore: boolean;
-    ecommerceIntegration: boolean;
     apiKeyManagement: boolean;
 }
